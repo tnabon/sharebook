@@ -4,8 +4,8 @@
   "description": "Les adresses que vos contacts recommandent, sur une carte.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f5f1",
-  "theme_color": "#e0573a",
+  "background_color": "#f3efe7",
+  "theme_color": "#1e3d73",
   "lang": "fr",
   "icons": [
     {"src": "/static/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},

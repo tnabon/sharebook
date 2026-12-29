@@ -38,7 +38,7 @@
   function scheduleLoad() { clearTimeout(timer); timer = setTimeout(load, 200); }
 
   function popup(p) {
-    return '<strong>' + S.esc(p.name) + '</strong><br><span class="muted">' + S.esc(p.category) + '</span><br>' +
+    return '<strong>' + S.esc(p.name) + '</strong><br><span class="muted">' + S.esc(p.icon + ' ' + p.category) + '</span><br>' +
       '👍 ' + p.up + ' · 👎 ' + p.down + (p.contacts.length ? '<br>Avis de ' + S.esc(p.contacts.join(', ')) : '') +
       '<br><a href="' + p.url + '">Voir les avis →</a>';
   }
@@ -47,7 +47,7 @@
     layer.clearLayers();
     markers = {};
     data.places.forEach(function (p) {
-      markers[p.id] = S.marker([p.lat, p.lng], p.rating).bindPopup(popup(p)).addTo(layer);
+      markers[p.id] = S.marker([p.lat, p.lng], p.rating, p.icon).bindPopup(popup(p)).addTo(layer);
     });
     var n = data.total;
     head.textContent = n === 0 ? 'Aucune adresse dans cette zone. Dézoomez ou changez les filtres.'
@@ -57,7 +57,7 @@
       var who = p.mine ? 'Votre avis : ' + (p.mine > 0 ? '👍' : '👎') : '';
       if (p.contacts.length) who += (who ? ' · ' : '') + 'Avis de ' + p.contacts.join(', ');
       return '<li><a class="place-item" href="' + p.url + '" data-id="' + p.id + '">' +
-        '<span class="dot" style="background:' + S.COLORS[p.rating] + '"></span>' +
+        '<span class="place-icon place-icon-' + p.rating + '">' + S.esc(p.icon) + '</span>' +
         '<span class="place-item-body"><strong>' + S.esc(p.name) + '</strong>' +
         '<span class="muted small">' + S.esc(p.category) + ' · ' + S.distance(p.distance_m) + '</span>' +
         '<span class="small"><span class="rating rating-' + p.rating + '">' + RATING_LABEL[p.rating] + '</span> ' +

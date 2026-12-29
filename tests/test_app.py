@@ -184,3 +184,124 @@ def test_seed(app):
     assert "Hôtel des Deux Canaux" in names                    # avis d'Alice réservé à ses contacts
     assert "Hôtel des Deux Canaux" not in {p["name"] for p in places(app.test_client())}
     assert "Demandes reçues (1)" in demo.get("/contacts").get_data(as_text=True)
+
+
+# ------------------------------------------------------------ google, facebook
+
+OAUTH = {"GOOGLE_CLIENT_ID": "gid", "GOOGLE_CLIENT_SECRET": "gsecret",
+         "FACEBOOK_CLIENT_ID": "fid", "FACEBOOK_CLIENT_SECRET": "fsecret"}
+
+
+@pytest.fixture
+def oauth_app(tmp_path, monkeypatch):
+    import app as app_module
+    profiles = {}
+
+    def fake_http_json(url, data=None, token=None):
+        if data is not None:                       # échange du code contre un jeton
+            assert data["client_secret"] in ("gsecret", "fsecret") and data["redirect_uri"].endswith("/retour")
+            return {"access_token": data["code"]}
+        return profiles[token]                     # lecture du profil
+    monkeypatch.setattr(app_module, "http_json", fake_http_json)
+    application = create_app(dict(OAUTH, TESTING=True, CSRF_ENABLED=False, SECRET_KEY="test",
+                                  DATABASE=str(tmp_path / "db.sqlite")))
+    application.profiles = profiles
+    return application
+
+
+def oauth_login(client, provider, code):
+    start = client.get("/connexion/{}?next=/mes-avis".format(provider))
+    assert start.status_code == 302
+    from urllib.parse import parse_qs, urlparse
+    state = parse_qs(urlparse(start.headers["Location"]).query)["state"][0]
+    return client.get("/connexion/{}/retour".format(provider), query_string={"code": code, "state": state})
+
+
+def test_oauth_buttons_only_when_configured(app, oauth_app):
+    assert "Continuer avec Google" not in app.test_client().get("/connexion").get_data(as_text=True)
+    assert app.test_client().get("/connexion/google").status_code == 404
+    page = oauth_app.test_client().get("/connexion").get_data(as_text=True)
+    assert "Continuer avec Google" in page and "Continuer avec Facebook" in page
+
+
+def test_google_creates_then_finds_member(oauth_app):
+    oauth_app.profiles["c1"] = {"sub": "g-1", "name": "Gaëlle", "email": "Gaelle@x.fr", "email_verified": True}
+    client = oauth_app.test_client()
+    resp = oauth_login(client, "google", "c1")
+    assert resp.headers["Location"].endswith("/contacts")          # nouveau membre
+    assert "Gaëlle" in client.get("/compte").get_data(as_text=True)
+    client.post("/deconnexion")
+    resp = oauth_login(client, "google", "c1")
+    assert resp.headers["Location"].endswith("/mes-avis")          # membre existant : retour à la page demandée
+    with oauth_app.app_context():
+        from app import query
+        assert query("SELECT COUNT(*) AS n FROM users", one=True)["n"] == 1
+        assert query("SELECT email FROM users", one=True)["email"] == "gaelle@x.fr"
+
+
+def test_google_links_existing_email_and_password_still_works(oauth_app):
+    member(oauth_app, "Alice")                                      # alice@x.fr, mot de passe
+    oauth_app.profiles["c1"] = {"sub": "g-1", "name": "Alice G", "email": "alice@x.fr", "email_verified": True}
+    oauth_app.profiles["c2"] = {"sub": "g-2", "name": "Imposteur", "email": "alice@x.fr", "email_verified": False}
+    client = oauth_app.test_client()
+    oauth_login(client, "google", "c1")
+    assert "Alice" in client.get("/compte").get_data(as_text=True)
+    other = oauth_app.test_client()
+    oauth_login(other, "google", "c2")                              # e-mail non vérifié : pas de rattachement
+    with oauth_app.app_context():
+        from app import query
+        rows = query("SELECT name, google_id FROM users ORDER BY id")
+    assert rows == [{"name": "Alice", "google_id": "g-1"}, {"name": "Imposteur", "google_id": "g-2"}]
+    fresh = oauth_app.test_client()
+    resp = fresh.post("/connexion", data={"email": "alice@x.fr", "password": "secret1"})
+    assert resp.status_code == 302
+
+
+def test_facebook_without_email_and_linking(oauth_app):
+    oauth_app.profiles["f1"] = {"id": "fb-1", "name": "Fanny"}
+    fanny = oauth_app.test_client()
+    oauth_login(fanny, "facebook", "f1")
+    page = fanny.get("/compte").get_data(as_text=True)
+    assert "Fanny" in page and "sans-email" not in page
+    # pas de mot de passe : la connexion par e-mail est impossible
+    assert fanny.post("/connexion", data={"email": "facebook-fb-1@sans-email.sharebook", "password": ""}).status_code == 200
+
+    # un membre connecté relie son compte Facebook ; le même ne peut pas servir à deux membres
+    alice = member(oauth_app, "Alice")
+    oauth_app.profiles["f2"] = {"id": "fb-2", "name": "Alice FB", "email": "a.fb@x.fr"}
+    assert oauth_login(alice, "facebook", "f2").headers["Location"].endswith("/compte")
+    assert "Relié" in alice.get("/compte").get_data(as_text=True)
+    resp = oauth_login(alice, "facebook", "f1")
+    assert resp.headers["Location"].endswith("/compte")
+    assert "déjà relié" in alice.get("/compte").get_data(as_text=True)
+
+
+def test_oauth_rejects_bad_state_and_cancel(oauth_app):
+    client = oauth_app.test_client()
+    client.get("/connexion/google")
+    resp = client.get("/connexion/google/retour", query_string={"code": "x", "state": "faux"})
+    assert resp.headers["Location"].endswith("/connexion")
+    client.get("/connexion/google")
+    resp = client.get("/connexion/google/retour", query_string={"error": "access_denied"})
+    assert "annulée" in client.get("/connexion").get_data(as_text=True)
+
+
+def test_account_edit_and_delete(app):
+    alice, bruno = member(app, "Alice"), member(app, "Bruno")
+    connect(app, alice, "Alice", bruno, "Bruno")
+    place_id = share(alice)
+    shared = share(alice, name="Le Comptoir", lat="48.8700", lng="2.3780", category="Restaurant")
+    bruno.post("/adresse/{}/avis".format(shared), data={"verdict": "up", "visibility": "public"})
+    alice.post("/compte", data={"name": "Alice B.", "city": "Lyon"})
+    assert "Alice B." in alice.get("/compte").get_data(as_text=True)
+
+    alice.post("/compte/supprimer")
+    assert alice.get("/compte").status_code == 302                  # déconnectée
+    assert bruno.get("/adresse/{}".format(place_id)).status_code == 404      # elle seule l'avait notée
+    assert bruno.get("/adresse/{}".format(shared)).status_code == 200
+    assert "Mes contacts (0)" in bruno.get("/contacts").get_data(as_text=True)
+
+
+def test_privacy_page(app):
+    page = app.test_client().get("/confidentialite").get_data(as_text=True)
+    assert "Supprimer vos données" in page and 'id="suppression"' in page

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Mon compte{% endblock %}
+{% block content %}
+<div class="member-head">
+  <div class="avatar" aria-hidden="true">{{ g.user.name[:1] | upper }}</div>
+  <div>
+    <h1>{{ g.user.name }}</h1>
+    <p class="muted">{{ counts.reviews }} avis · {{ counts.contacts }} contact{{ "s" if counts.contacts > 1 }}
+      · <a href="{{ url_for('main.member', user_id=g.user.id) }}">voir mon profil public</a></p>
+  </div>
+  <form method="post" action="{{ url_for('main.logout') }}" class="push">
+    {{ csrf() }}<button class="btn">Se déconnecter</button>
+  </form>
+</div>
+
+<div class="account-grid">
+  <div class="card">
+    <h2>Profil</h2>
+    <form method="post" class="form">
+      {{ csrf() }}
+      <label>Nom affiché <input name="name" required maxlength="80" value="{{ g.user.name }}"></label>
+      <label>Ville <input name="city" maxlength="80" value="{{ g.user.city }}"></label>
+      {% if real_email %}<p class="muted small">E-mail de connexion : {{ g.user.email }}</p>{% endif %}
+      <button class="btn btn-primary">Enregistrer</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Connexion</h2>
+    {% if g.user.has_password %}<p class="linked-row"><span>✉️ E-mail et mot de passe</span><span class="tag tag-up">Actif</span></p>{% endif %}
+    {% for key, label in oauth_providers %}
+      <p class="linked-row">
+        <span>{{ label }}</span>
+        {% if linked[key] %}<span class="tag tag-up">Relié</span>
+        {% else %}<a class="btn btn-sm" href="{{ url_for('main.oauth_start', provider=key) }}">Relier mon compte {{ label }}</a>{% endif %}
+      </p>
+    {% endfor %}
+    {% if not oauth_providers and not g.user.has_password %}<p class="muted">—</p>{% endif %}
+    {% if oauth_providers %}<p class="muted small">Un compte relié permet de vous connecter en un clic.</p>{% endif %}
+  </div>
+</div>
+
+<div class="card danger-zone">
+  <h2>Supprimer mon compte</h2>
+  <p class="muted">Votre profil, vos avis et vos contacts sont effacés définitivement. Les adresses que seul vous aviez notées disparaissent aussi.</p>
+  <form method="post" action="{{ url_for('main.account_delete') }}"
+        onsubmit="return confirm('Supprimer définitivement votre compte et tous vos avis ?')">
+    {{ csrf() }}<button class="btn btn-danger">Supprimer mon compte</button>
+  </form>
+</div>
+{% endblock %}

@@ -2,33 +2,32 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Les adresses de vos contacts{% endblock %} · Sharebook</title>
-  <meta name="theme-color" content="#e0573a">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Les bonnes adresses de vos amis{% endblock %} · Sharebook</title>
+  <meta name="description" content="Les adresses que vos contacts recommandent, et celles qu'ils évitent, sur une carte.">
+  <meta name="theme-color" content="#1e3d73">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Sharebook">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='icon-512.png') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <a class="logo" href="{{ url_for('main.index') }}">Share<span>book</span></a>
+    <a class="logo" href="{{ url_for('main.index') }}">{% include "_logo.html" %}</a>
     <nav class="nav">
-      <a href="{{ url_for('main.index') }}">Carte</a>
+      <a href="{{ url_for('main.index') }}" class="{{ 'active' if request.endpoint == 'main.index' }}">Carte</a>
       {% if g.user %}
-        <a href="{{ url_for('main.my_reviews') }}">Mes avis</a>
-        <a href="{{ url_for('main.contacts') }}">Contacts{% if pending_requests %} <span class="badge">{{ pending_requests }}</span>{% endif %}</a>
-        <form method="post" action="{{ url_for('main.logout') }}" class="inline">
-          <input type="hidden" name="csrf" value="{{ csrf_token }}">
-          <button class="link">Déconnexion</button>
-        </form>
-        <a class="btn btn-primary" href="{{ url_for('main.place_new') }}">+ Partager une adresse</a>
+        <a href="{{ url_for('main.my_reviews') }}" class="{{ 'active' if request.endpoint == 'main.my_reviews' }}">Mes avis</a>
+        <a href="{{ url_for('main.contacts') }}" class="{{ 'active' if request.endpoint == 'main.contacts' }}">Contacts{% if pending_requests %} <span class="badge">{{ pending_requests }}</span>{% endif %}</a>
+        <a href="{{ url_for('main.account') }}" class="avatar avatar-sm" title="Mon compte" aria-label="Mon compte">{{ g.user.name[:1] | upper }}</a>
+        <a class="btn btn-primary btn-share" href="{{ url_for('main.place_new') }}" aria-label="Partager une adresse">+<span class="hide-xs"> Partager</span><span class="hide-sm"> une adresse</span></a>
       {% else %}
         <a href="{{ url_for('main.login') }}">Connexion</a>
         <a class="btn btn-primary" href="{{ url_for('main.register') }}">Créer un compte</a>
@@ -49,7 +48,10 @@
 </main>
 
 <footer class="footer">
-  <div class="wrap">Sharebook — les adresses que vos contacts recommandent, et celles qu'ils évitent. Cartes © OpenStreetMap.</div>
+  <div class="wrap footer-inner">
+    <span>Sharebook — les adresses que vos amis recommandent, et celles qu'ils évitent.</span>
+    <span><a href="{{ url_for('main.privacy') }}">Confidentialité</a> · Cartes © OpenStreetMap</span>
+  </div>
 </footer>
 {% block scripts %}{% endblock %}
 </body>

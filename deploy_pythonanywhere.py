@@ -73,6 +73,12 @@ def main():
         with open(os.path.join(ROOT, rel), "rb") as f:
             upload("{}/{}".format(REMOTE_DIR, rel), f.read())
         print("  envoyé", rel)
+    # identifiants Google / Facebook : jamais dans git, envoyés à part s'ils existent
+    oauth = os.path.join(ROOT, "instance", "oauth.json")
+    if os.path.exists(oauth):
+        with open(oauth, "rb") as f:
+            upload(REMOTE_DIR + "/instance/oauth.json", f.read())
+        print("  envoyé instance/oauth.json (connexion Google / Facebook)")
 
     if not any(w["domain_name"] == DOMAIN for w in call("GET", "webapps/")):
         print("Création de l'application web", DOMAIN)

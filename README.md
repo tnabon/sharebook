@@ -21,6 +21,30 @@ sur une carte.
 Quand deux membres partagent le même nom de lieu à moins de 100 m l'un de l'autre, c'est la même
 adresse : les avis s'y ajoutent.
 
+## Connexion avec Google ou Facebook
+
+Les boutons « Continuer avec Google / Facebook » n'apparaissent que si les identifiants de
+l'application sont réglés dans `instance/oauth.json`. Ce fichier n'est jamais versionné, et
+`deploy_pythonanywhere.py` l'envoie sur le serveur :
+
+```json
+{"GOOGLE_CLIENT_ID": "…", "GOOGLE_CLIENT_SECRET": "…",
+ "FACEBOOK_CLIENT_ID": "…", "FACEBOOK_CLIENT_SECRET": "…"}
+```
+
+Adresses de retour à déclarer chez Google et chez Facebook :
+
+- `https://sharebook.pythonanywhere.com/connexion/google/retour` et `…/connexion/facebook/retour`
+- en local, `http://localhost:8767/connexion/google/retour` (le port du raccourci Mac)
+
+Chez Facebook, déclarez aussi la page de suppression des données :
+`https://sharebook.pythonanywhere.com/confidentialite#suppression`.
+
+Un membre qui se connecte avec Google ou Facebook est reconnu par l'identifiant de son compte chez
+eux. Si son e-mail vérifié est déjà inscrit, son compte existant est relié. Sinon, un nouveau
+membre est créé. Depuis **Mon compte**, un membre déjà connecté peut relier ses comptes Google et
+Facebook, ou supprimer son compte.
+
 ## Lancer
 
 ```bash

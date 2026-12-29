@@ -1,7 +1,7 @@
 /* Outils partagés : carte Leaflet, marqueurs, recherche de lieux (Photon / OpenStreetMap). */
 window.Sharebook = (function () {
   var PHOTON = 'https://photon.komoot.io';
-  var COLORS = {up: '#1f8a5b', down: '#c2412d', mixed: '#8a8f98', me: '#2563eb'};
+  var COLORS = {up: '#1f8a5b', down: '#c2412d', mixed: '#7b8494', me: '#1e3d73'};
 
   function esc(text) {
     return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
@@ -17,9 +17,11 @@ window.Sharebook = (function () {
     return m;
   }
 
-  function marker(latlng, rating) {
-    return L.circleMarker(latlng, {radius: 9, color: '#fff', weight: 2, fillColor: COLORS[rating] || COLORS.mixed,
-                                   fillOpacity: 1});
+  // épingle colorée selon l'avis, avec l'emoji de la catégorie
+  function marker(latlng, rating, icon) {
+    var html = '<div class="pin pin-' + (COLORS[rating] ? rating : 'mixed') + '"><span>' + esc(icon || '📍') + '</span></div>';
+    return L.marker(latlng, {icon: L.divIcon({html: html, className: 'pin-icon', iconSize: [34, 34],
+                                              iconAnchor: [17, 41], popupAnchor: [0, -38]})});
   }
 
   function distance(m) {

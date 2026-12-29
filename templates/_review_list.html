@@ -3,7 +3,7 @@
   <article class="review">
     <header>
       <a class="author" href="{{ url_for('main.place_detail', place_id=r.place_id) }}">{{ r.place_name }}</a>
-      <span class="muted small">{{ r.category }}</span>
+      <span class="muted small">{{ CATEGORY_ICONS.get(r.category, "📍") }} {{ r.category }}</span>
       {{ verdict_tag(r.verdict) }}
       {% if show_visibility or r.visibility == 'contacts' %}{{ visibility_tag(r.visibility) }}{% endif %}
       <span class="muted small">{{ r.updated_at | day }}</span>

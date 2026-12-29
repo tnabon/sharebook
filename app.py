@@ -5,16 +5,23 @@ pour chaque avis, qui peut le lire (tout le monde, ou ses contacts seulement). L
 les adresses autour de soi (géolocalisation du navigateur) ou d'un lieu cherché, filtrées par
 catégorie, par avis et par cercle (mon réseau / tout le monde).
 
+On se connecte avec un e-mail et un mot de passe, ou avec Google ou Facebook quand leurs
+identifiants d'application sont réglés (instance/oauth.json ou variables d'environnement
+GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, FACEBOOK_CLIENT_ID, FACEBOOK_CLIENT_SECRET).
+
 Lancer :
     flask --app app seed                  # optionnel : comptes et adresses de démo
     flask --app app run --debug --port 5050
 """
+import json
 import math
 import os
 import re
 import secrets
 import sqlite3
 import unicodedata
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -24,8 +31,10 @@ from flask import (Blueprint, Flask, abort, current_app, flash, g, jsonify, redi
                    request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-CATEGORIES = ["Restaurant", "Bar / Café", "Boulangerie / Épicerie", "Commerce", "Hébergement",
-              "Santé / Bien-être", "Artisan / Services", "Loisirs / Culture", "Autre"]
+CATEGORY_ICONS = {"Restaurant": "🍽️", "Bar / Café": "☕", "Boulangerie / Épicerie": "🥖", "Commerce": "🛍️",
+                  "Hébergement": "🛏️", "Santé / Bien-être": "🌿", "Artisan / Services": "🔧",
+                  "Loisirs / Culture": "🎭", "Autre": "📍"}
+CATEGORIES = list(CATEGORY_ICONS)
 VISIBILITY = {"public": "Tout le monde", "contacts": "Mes contacts seulement"}
 VERDICTS = {"up": 1, "down": -1}
 # même nom à moins de 100 m : c'est la même adresse, l'avis s'y ajoute
@@ -74,6 +83,25 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 """
 
+# Connexion par un compte Google ou Facebook (OAuth 2, « code d'autorisation »)
+PROVIDERS = {
+    "google": {
+        "label": "Google",
+        "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+        "token": "https://oauth2.googleapis.com/token",
+        "profile": "https://openidconnect.googleapis.com/v1/userinfo",
+        "scope": "openid email profile",
+    },
+    "facebook": {
+        "label": "Facebook",
+        "authorize": "https://www.facebook.com/dialog/oauth",
+        "token": "https://graph.facebook.com/oauth/access_token",
+        "profile": "https://graph.facebook.com/me?fields=id,name,email",
+        "scope": "public_profile,email",
+    },
+}
+OAUTH_KEYS = ["{}_CLIENT_{}".format(p.upper(), k) for p in PROVIDERS for k in ("ID", "SECRET")]
+
 bp = Blueprint("main", __name__)
 
 
@@ -87,6 +115,11 @@ def create_app(test_config=None):
         PERMANENT_SESSION_LIFETIME=timedelta(days=365),
         CSRF_ENABLED=True,
     )
+    oauth_file = os.path.join(app.instance_path, "oauth.json")
+    if os.path.exists(oauth_file):
+        with open(oauth_file) as f:
+            app.config.update({k: v for k, v in json.load(f).items() if k in OAUTH_KEYS})
+    app.config.update({k: os.environ[k] for k in OAUTH_KEYS if os.environ.get(k)})
     if test_config:
         app.config.update(test_config)
     if not app.config.get("SECRET_KEY"):
@@ -97,8 +130,20 @@ def create_app(test_config=None):
     app.add_template_filter(day)
     app.cli.add_command(seed_command)
     with app.app_context():
-        get_db().executescript(SCHEMA)
+        db = get_db()
+        db.executescript(SCHEMA)
+        migrate(db)
     return app
+
+
+def migrate(db):
+    """Colonnes ajoutées après la première version : les bases existantes sont mises à jour."""
+    columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+    for provider in PROVIDERS:
+        if provider + "_id" not in columns:
+            db.execute("ALTER TABLE users ADD COLUMN {}_id TEXT".format(provider))
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_{0} ON users ({0}_id)".format(provider))
+    db.commit()
 
 
 def _load_or_create_secret(instance_path):
@@ -181,7 +226,10 @@ def load_context():
     session.permanent = True
     session.setdefault("csrf", secrets.token_hex(16))
     user_id = session.get("user_id")
-    g.user = query("SELECT id, email, name, city FROM users WHERE id = ?", (user_id,), one=True) if user_id else None
+    g.user = query("""SELECT id, email, name, city, google_id, facebook_id, password_hash != '' AS has_password
+                      FROM users WHERE id = ?""", (user_id,), one=True) if user_id else None
+    if user_id and g.user is None:          # compte supprimé entre-temps
+        session.pop("user_id", None)
     g.contacts = contact_ids(g.user["id"]) if g.user else set()
     if (request.method == "POST" and current_app.config["CSRF_ENABLED"]
             and request.form.get("csrf") != session["csrf"]):
@@ -194,8 +242,9 @@ def inject_globals():
     if g.get("user"):
         pending = query("SELECT COUNT(*) AS n FROM contacts WHERE addressee_id = ? AND status = 'pending'",
                         (g.user["id"],), one=True)["n"]
-    return {"csrf_token": session.get("csrf", ""), "CATEGORIES": CATEGORIES, "VISIBILITY": VISIBILITY,
-            "pending_requests": pending}
+    return {"csrf_token": session.get("csrf", ""), "CATEGORIES": CATEGORIES, "CATEGORY_ICONS": CATEGORY_ICONS,
+            "VISIBILITY": VISIBILITY, "pending_requests": pending,
+            "oauth_providers": [(p, PROVIDERS[p]["label"]) for p in configured_providers()]}
 
 
 def login_required(view):
@@ -244,7 +293,9 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         user = query("SELECT * FROM users WHERE email = ?", (email,), one=True)
-        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+        # un compte créé par Google ou Facebook n'a pas de mot de passe
+        if user and user["password_hash"] and check_password_hash(user["password_hash"],
+                                                                  request.form.get("password", "")):
             session["user_id"] = user["id"]
             return redirect(safe_next(url_for("main.index")))
         flash("E-mail ou mot de passe incorrect.", "error")
@@ -255,6 +306,154 @@ def login():
 def logout():
     session.pop("user_id", None)
     return redirect(url_for("main.index"))
+
+
+# ------------------------------------------------------------ google, facebook
+
+def configured_providers():
+    config = current_app.config
+    return [p for p in PROVIDERS
+            if config.get(p.upper() + "_CLIENT_ID") and config.get(p.upper() + "_CLIENT_SECRET")]
+
+
+def provider_or_404(provider):
+    if provider not in configured_providers():
+        abort(404)
+    prefix = provider.upper() + "_CLIENT_"
+    return dict(PROVIDERS[provider], client_id=current_app.config[prefix + "ID"],
+                client_secret=current_app.config[prefix + "SECRET"],
+                redirect_uri=url_for("main.oauth_callback", provider=provider, _external=True))
+
+
+def http_json(url, data=None, token=None):
+    """GET (ou POST de ``data``) vers l'API d'un fournisseur, réponse JSON."""
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=headers), timeout=15) as resp:
+        return json.loads(resp.read())
+
+
+@bp.route("/connexion/<provider>")
+def oauth_start(provider):
+    conf = provider_or_404(provider)
+    state = secrets.token_urlsafe(24)
+    session["oauth"] = {"provider": provider, "state": state, "next": safe_next(url_for("main.index"))}
+    params = {"client_id": conf["client_id"], "redirect_uri": conf["redirect_uri"], "response_type": "code",
+              "scope": conf["scope"], "state": state}
+    if provider == "google":
+        params["prompt"] = "select_account"
+    return redirect(conf["authorize"] + "?" + urllib.parse.urlencode(params))
+
+
+def fetch_identity(provider, conf, code):
+    """Échange le code contre un jeton, puis lit le profil : id, nom, e-mail (s'il est vérifié)."""
+    token = http_json(conf["token"], data={"code": code, "client_id": conf["client_id"],
+                                           "client_secret": conf["client_secret"],
+                                           "redirect_uri": conf["redirect_uri"], "grant_type": "authorization_code"})
+    profile = http_json(conf["profile"], token=token["access_token"])
+    # Facebook ne donne que des e-mails confirmés ; Google le précise
+    verified = provider == "facebook" or profile.get("email_verified") in (True, "true")
+    return {"id": str(profile.get("sub") or profile["id"]), "name": (profile.get("name") or "").strip(),
+            "email": (profile.get("email") or "").strip().lower() if verified else ""}
+
+
+def oauth_user(provider, identity):
+    """Le membre de cette identité Google / Facebook : celui qui l'a déjà reliée, sinon celui qui
+    a le même e-mail (le compte est alors relié), sinon un nouveau membre. Connecté, on la
+    relie à son propre compte. Renvoie (id du membre, est-il nouveau)."""
+    column = provider + "_id"
+    owner = query("SELECT id FROM users WHERE {} = ?".format(column), (identity["id"],), one=True)
+    if g.user:
+        if owner and owner["id"] != g.user["id"]:
+            raise ValueError("Ce compte {} est déjà relié à un autre membre.".format(PROVIDERS[provider]["label"]))
+        execute("UPDATE users SET {} = ? WHERE id = ?".format(column), (identity["id"], g.user["id"]))
+        return g.user["id"], False
+    if owner:
+        return owner["id"], False
+    same_email = identity["email"] and query("SELECT id FROM users WHERE email = ?", (identity["email"],), one=True)
+    if same_email:
+        execute("UPDATE users SET {} = ? WHERE id = ?".format(column), (identity["id"], same_email["id"]))
+        return same_email["id"], False
+    # sans e-mail transmis, une adresse interne unique (l'e-mail sert seulement à la connexion)
+    email = identity["email"] or "{}-{}@sans-email.sharebook".format(provider, identity["id"])
+    user_id = execute("""INSERT INTO users (email, name, city, password_hash, created_at, {})
+                         VALUES (?, ?, '', '', ?, ?)""".format(column),
+                      (email, identity["name"] or "Membre", now(), identity["id"]))
+    return user_id, True
+
+
+@bp.route("/connexion/<provider>/retour")
+def oauth_callback(provider):
+    conf = provider_or_404(provider)
+    label = PROVIDERS[provider]["label"]
+    pending = session.pop("oauth", None) or {}
+    fallback = url_for("main.account") if g.user else url_for("main.login")
+    if request.args.get("error"):
+        flash("Connexion avec {} annulée.".format(label), "info")
+        return redirect(fallback)
+    if pending.get("provider") != provider or request.args.get("state") != pending.get("state"):
+        flash("La connexion avec {} a expiré, réessayez.".format(label), "error")
+        return redirect(fallback)
+    try:
+        identity = fetch_identity(provider, conf, request.args.get("code", ""))
+    except Exception:
+        current_app.logger.exception("connexion %s", provider)
+        flash("La connexion avec {} n'a pas abouti, réessayez.".format(label), "error")
+        return redirect(fallback)
+    linking = g.user is not None
+    try:
+        user_id, is_new = oauth_user(provider, identity)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(fallback)
+    session["user_id"] = user_id
+    if linking:
+        flash("Votre compte {} est relié : vous pourrez l'utiliser pour vous connecter.".format(label), "success")
+        return redirect(url_for("main.account"))
+    if is_new:
+        flash("Bienvenue sur Sharebook, {} ! Ajoutez vos contacts et partagez vos adresses.".format(
+            identity["name"] or "nouveau membre"), "success")
+        return redirect(url_for("main.contacts"))
+    return redirect(pending.get("next") or url_for("main.index"))
+
+
+# ----------------------------------------------------------------------- account
+
+@bp.route("/compte", methods=["GET", "POST"])
+@login_required
+def account():
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        if not name:
+            flash("Le nom ne peut pas être vide.", "error")
+        else:
+            execute("UPDATE users SET name = ?, city = ? WHERE id = ?",
+                    (name[:80], request.form.get("city", "").strip()[:80], g.user["id"]))
+            flash("Profil enregistré.", "success")
+            return redirect(url_for("main.account"))
+    counts = query("""SELECT (SELECT COUNT(*) FROM reviews WHERE user_id = :me) AS reviews,
+                             (SELECT COUNT(*) FROM contacts WHERE status = 'accepted'
+                              AND :me IN (requester_id, addressee_id)) AS contacts""", {"me": g.user["id"]}, one=True)
+    linked = {p: bool(g.user[p + "_id"]) for p in PROVIDERS}
+    return render_template("account.html", counts=counts, linked=linked,
+                           real_email=not g.user["email"].endswith("@sans-email.sharebook"))
+
+
+@bp.post("/compte/supprimer")
+@login_required
+def account_delete():
+    execute("DELETE FROM users WHERE id = ?", (g.user["id"],))      # avis et contacts partent avec
+    execute("DELETE FROM places WHERE id NOT IN (SELECT place_id FROM reviews)")
+    session.pop("user_id", None)
+    flash("Votre compte et tous vos avis sont supprimés.", "info")
+    return redirect(url_for("main.index"))
+
+
+@bp.route("/confidentialite")
+def privacy():
+    return render_template("privacy.html")
 
 
 # ---------------------------------------------------------------------- contacts
@@ -488,6 +687,7 @@ def api_places():
         place["mine"] = next((r["verdict"] for r in reviews if r["mine"]), 0)
         place["distance_m"] = round(distance_m(center, (place["lat"], place["lng"])))
         place["url"] = url_for("main.place_detail", place_id=place_id)
+        place["icon"] = CATEGORY_ICONS.get(place["category"], "📍")
         places.append(place)
     places.sort(key=lambda p: p["distance_m"])
     return jsonify(total=len(places), places=places[:MAX_RESULTS])

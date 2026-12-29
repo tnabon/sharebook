@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Confidentialité{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>Confidentialité</h1>
+  <p>Sharebook est un réseau privé d'amis qui partagent leurs adresses. Voici ce qu'il enregistre, et ce qu'il n'enregistre pas.</p>
+
+  <h2>Ce qui est enregistré</h2>
+  <ul>
+    <li><strong>Votre compte</strong> : le nom affiché, la ville si vous l'indiquez, votre e-mail et votre mot de passe chiffré.</li>
+    <li><strong>Avec Google ou Facebook</strong> : votre nom, votre e-mail s'il est transmis, et l'identifiant de votre compte chez eux. Il sert seulement à vous reconnaître à la connexion. Sharebook ne publie rien sur ces comptes et ne lit pas vos amis.</li>
+    <li><strong>Vos avis et vos contacts</strong>. Un avis « Tout le monde » est visible par tous les visiteurs. Un avis « Mes contacts » n'est lisible que par vos contacts.</li>
+  </ul>
+
+  <h2>Ce qui n'est pas enregistré</h2>
+  <ul>
+    <li><strong>Votre position</strong> : elle reste dans votre navigateur. Elle sert à centrer la carte et à calculer les distances, et n'est jamais envoyée au serveur.</li>
+    <li>Ni publicité, ni pistage : aucune donnée n'est vendue ou partagée.</li>
+  </ul>
+  <p>Votre e-mail n'est jamais affiché. Un membre ne peut vous trouver que par votre nom, ou s'il connaît votre e-mail exact.</p>
+
+  <h2>Services utilisés</h2>
+  <p>Les cartes viennent d'OpenStreetMap, et la recherche d'adresses de Photon (komoot). Votre navigateur les interroge directement. Le site est hébergé par PythonAnywhere.</p>
+
+  <h2 id="suppression">Supprimer vos données</h2>
+  <p>Connectez-vous, ouvrez <strong>Mon compte</strong> (la pastille à votre initiale en haut à droite), puis <strong>Supprimer mon compte</strong>. Votre profil, vos avis et vos contacts sont alors effacés immédiatement et définitivement, y compris si vous vous étiez connecté avec Facebook ou Google.</p>
+  <p>Pour retirer aussi l'accès de Sharebook chez Facebook : Paramètres → Applications et sites web. Chez Google : Compte Google → Sécurité → Applications tierces.</p>
+</article>
+{% endblock %}

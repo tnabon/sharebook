@@ -5,9 +5,11 @@
 {% block content %}
 <div class="place-page">
   <section class="place-main">
-    <p class="eyebrow">{{ place.category }}</p>
-    <h1>{{ place.name }}</h1>
-    <p class="muted">{{ place.address or "Adresse non précisée" }}</p>
+    <div class="plaque">
+      <span class="plaque-top">{{ CATEGORY_ICONS.get(place.category, "📍") }} {{ place.category }}</span>
+      <h1 class="plaque-name">{{ place.name }}</h1>
+    </div>
+    <p class="muted address">{{ place.address or "Adresse non précisée" }}</p>
     <p class="place-summary">
       {% if summary.count %}
         <span class="rating rating-{{ summary.rating }}">
@@ -91,7 +93,7 @@
     var el = document.getElementById('place-map');
     var pos = [Number(el.dataset.lat), Number(el.dataset.lng)];
     var map = Sharebook.map(el, {center: pos, zoom: 16, scrollWheelZoom: false});
-    Sharebook.marker(pos, '{{ summary.rating }}').addTo(map);
+    Sharebook.marker(pos, '{{ summary.rating }}', '{{ CATEGORY_ICONS.get(place.category, "📍") }}').addTo(map);
   })();
 </script>
 {% endblock %}

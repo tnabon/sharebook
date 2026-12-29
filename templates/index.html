@@ -3,6 +3,19 @@
 {% block body_class %}page-explore{% endblock %}
 {% block content %}
 <section class="explore">
+  {% if not g.user %}
+  <div class="hero">
+    <div>
+      <h1>Les bonnes adresses de vos amis</h1>
+      <p>Le resto qu'ils adorent, l'artisan de confiance, la boulangerie à ne pas manquer, et les adresses à éviter.
+        Partagez les vôtres avec vos contacts et retrouvez les leurs autour de vous.</p>
+    </div>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('main.register') }}">Créer un compte</a>
+      <a class="btn" href="{{ url_for('main.login') }}">J'ai déjà un compte</a>
+    </div>
+  </div>
+  {% endif %}
   <div class="filters">
     <form class="search" id="place-search" autocomplete="off">
       <input type="search" id="search-input" placeholder="Une ville, un quartier, une rue…" aria-label="Chercher un lieu">
@@ -11,7 +24,7 @@
     <button type="button" class="btn btn-primary" id="locate">📍 Autour de moi</button>
     <select id="f-category" aria-label="Catégorie">
       <option value="">Toutes les catégories</option>
-      {% for c in CATEGORIES %}<option>{{ c }}</option>{% endfor %}
+      {% for c in CATEGORIES %}<option value="{{ c }}">{{ CATEGORY_ICONS[c] }} {{ c }}</option>{% endfor %}
     </select>
     <div class="segmented" role="radiogroup" aria-label="Avis">
       <label><input type="radio" name="rating" value="" checked><span>Tous</span></label>

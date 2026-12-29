@@ -29,7 +29,7 @@
       <label>Catégorie
         <select name="category" id="category" required>
           <option value="">Choisir…</option>
-          {% for c in CATEGORIES %}<option {% if form.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          {% for c in CATEGORIES %}<option value="{{ c }}" {% if form.category == c %}selected{% endif %}>{{ CATEGORY_ICONS[c] }} {{ c }}</option>{% endfor %}
         </select>
       </label>
       <label>Adresse
