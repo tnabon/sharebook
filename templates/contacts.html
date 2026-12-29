@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import contact_actions, csrf %}
+{% block title %}Contacts{% endblock %}
+{% block content %}
+<h1>Contacts</h1>
+<p class="muted">Vos contacts lisent tous vos avis, y compris ceux réservés à votre réseau, et vous lisez tous les leurs.</p>
+
+<div class="card">
+  <h2>Trouver un membre</h2>
+  <form method="get" class="search-row">
+    <input type="search" name="q" value="{{ q }}" placeholder="Nom ou e-mail exact" minlength="2" aria-label="Nom ou e-mail">
+    <button class="btn btn-primary">Chercher</button>
+  </form>
+  {% if q %}
+    {% for r in results %}
+      <div class="person-row">
+        <a href="{{ url_for('main.member', user_id=r.id) }}"><strong>{{ r.name }}</strong></a>
+        {% if r.city %}<span class="muted">{{ r.city }}</span>{% endif %}
+        <span class="push">{{ contact_actions(r.relation, r.id, r.contact_id, request.full_path) }}</span>
+      </div>
+    {% else %}
+      <p class="muted">Aucun membre ne correspond à « {{ q }} ».</p>
+    {% endfor %}
+  {% endif %}
+</div>
+
+{% if received %}
+<div class="card">
+  <h2>Demandes reçues ({{ received | length }})</h2>
+  {% for c in received %}
+    <div class="person-row">
+      <a href="{{ url_for('main.member', user_id=c.other_id) }}"><strong>{{ c.name }}</strong></a>
+      {% if c.city %}<span class="muted">{{ c.city }}</span>{% endif %}
+      <span class="push">
+        <form method="post" action="{{ url_for('main.contact_accept', contact_id=c.id) }}" class="inline">
+          {{ csrf() }}<button class="btn btn-primary btn-sm">Accepter</button>
+        </form>
+        <form method="post" action="{{ url_for('main.contact_remove', contact_id=c.id) }}" class="inline">
+          {{ csrf() }}<button class="link">Refuser</button>
+        </form>
+      </span>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Mes contacts ({{ accepted | length }})</h2>
+  {% for c in accepted %}
+    <div class="person-row">
+      <a href="{{ url_for('main.member', user_id=c.other_id) }}"><strong>{{ c.name }}</strong></a>
+      {% if c.city %}<span class="muted">{{ c.city }}</span>{% endif %}
+      <span class="muted small">{{ c.n_reviews }} avis</span>
+      <span class="push">
+        <form method="post" action="{{ url_for('main.contact_remove', contact_id=c.id) }}" class="inline"
+              onsubmit="return confirm('Retirer {{ c.name }} de vos contacts ?')">
+          {{ csrf() }}<button class="link danger">Retirer</button>
+        </form>
+      </span>
+    </div>
+  {% else %}
+    <p class="muted">Pas encore de contact : cherchez vos amis ci-dessus.</p>
+  {% endfor %}
+</div>
+
+{% if sent %}
+<div class="card">
+  <h2>Demandes envoyées ({{ sent | length }})</h2>
+  {% for c in sent %}
+    <div class="person-row">
+      <a href="{{ url_for('main.member', user_id=c.other_id) }}"><strong>{{ c.name }}</strong></a>
+      <span class="muted small">en attente</span>
+      <span class="push">
+        <form method="post" action="{{ url_for('main.contact_remove', contact_id=c.id) }}" class="inline">
+          {{ csrf() }}<button class="link">Annuler</button>
+        </form>
+      </span>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% macro verdict_tag(verdict) -%}
+  {% if verdict > 0 %}<span class="tag tag-up">👍 Recommandé</span>{% else %}<span class="tag tag-down">👎 Déconseillé</span>{% endif %}
+{%- endmacro %}
+
+{% macro visibility_tag(visibility) -%}
+  {% if visibility == 'contacts' %}<span class="tag tag-private" title="Visible par vos contacts seulement">🔒 Contacts</span>{% else %}<span class="tag tag-muted">🌍 Public</span>{% endif %}
+{%- endmacro %}
+
+{% macro score(up, down) -%}
+  <span class="score"><span class="score-up">👍 {{ up }}</span><span class="score-down">👎 {{ down }}</span></span>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf" value="{{ csrf_token }}">{%- endmacro %}
+
+{% macro contact_actions(relation, user_id, contact_id, next) -%}
+  {% if relation == 'contact' %}
+    <span class="tag tag-up">✓ Contact</span>
+  {% elif relation == 'sent' %}
+    <span class="tag tag-muted">Demande envoyée</span>
+    <form method="post" action="{{ url_for('main.contact_remove', contact_id=contact_id) }}" class="inline">
+      {{ csrf() }}<input type="hidden" name="next" value="{{ next }}"><button class="link">Annuler</button>
+    </form>
+  {% elif relation == 'received' %}
+    <form method="post" action="{{ url_for('main.contact_accept', contact_id=contact_id) }}" class="inline">
+      {{ csrf() }}<input type="hidden" name="next" value="{{ next }}"><button class="btn btn-primary btn-sm">Accepter</button>
+    </form>
+  {% elif relation is none %}
+    <form method="post" action="{{ url_for('main.contact_request', user_id=user_id) }}" class="inline">
+      {{ csrf() }}<input type="hidden" name="next" value="{{ next }}"><button class="btn btn-sm">+ Ajouter en contact</button>
+    </form>
+  {% endif %}
+{%- endmacro %}

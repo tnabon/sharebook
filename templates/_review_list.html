@@ -1,0 +1,16 @@
+{% from "_macros.html" import verdict_tag, visibility_tag %}
+{% for r in reviews %}
+  <article class="review">
+    <header>
+      <a class="author" href="{{ url_for('main.place_detail', place_id=r.place_id) }}">{{ r.place_name }}</a>
+      <span class="muted small">{{ r.category }}</span>
+      {{ verdict_tag(r.verdict) }}
+      {% if show_visibility or r.visibility == 'contacts' %}{{ visibility_tag(r.visibility) }}{% endif %}
+      <span class="muted small">{{ r.updated_at | day }}</span>
+    </header>
+    {% if r.address %}<p class="muted small">{{ r.address }}</p>{% endif %}
+    {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+  </article>
+{% else %}
+  <p class="muted">{{ empty }}</p>
+{% endfor %}

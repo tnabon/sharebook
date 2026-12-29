@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Connexion</h1>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>E-mail <input type="email" name="email" required autofocus></label>
+    <label>Mot de passe <input type="password" name="password" required></label>
+    <button class="btn btn-primary">Se connecter</button>
+  </form>
+  <p class="muted">Pas encore de compte ? <a href="{{ url_for('main.register') }}">Créer un compte</a></p>
+</div>
+{% endblock %}

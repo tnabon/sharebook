@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import score %}
+{% block title %}Mes avis{% endblock %}
+{% block content %}
+<div class="title-row">
+  <h1>Mes avis ({{ count }}) {{ score(up, down) }}</h1>
+  <a class="btn btn-primary" href="{{ url_for('main.place_new') }}">+ Partager une adresse</a>
+</div>
+<p class="muted">Pour modifier ou supprimer un avis, ouvrez l'adresse.</p>
+{% with empty="Vous n'avez pas encore partagé d'adresse.", show_visibility=True %}{% include "_review_list.html" %}{% endwith %}
+{% endblock %}

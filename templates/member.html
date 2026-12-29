@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import contact_actions, score %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block content %}
+<div class="member-head">
+  <div class="avatar" aria-hidden="true">{{ person.name[:1] | upper }}</div>
+  <div>
+    <h1>{{ person.name }}</h1>
+    <p class="muted">{% if person.city %}{{ person.city }} · {% endif %}membre depuis le {{ person.created_at | day }}</p>
+  </div>
+  <div class="push">
+    {% if relation == 'me' %}<span class="tag tag-muted">C'est vous</span>
+    {% elif g.user %}{{ contact_actions(relation, person.id, contact.id if contact else none, request.path) }}
+    {% else %}<a class="btn btn-sm" href="{{ url_for('main.login', next=request.path) }}">Se connecter pour l'ajouter</a>{% endif %}
+  </div>
+</div>
+
+<h2>Avis de {{ person.name }} ({{ count }}) {{ score(up, down) }}</h2>
+{% if relation not in ('me', 'contact') %}
+  <p class="muted small">Vous voyez ses avis publics. Ses avis réservés à ses contacts apparaîtront si vous êtes en contact.</p>
+{% endif %}
+{% with empty="Aucun avis visible.", show_visibility=False %}{% include "_review_list.html" %}{% endwith %}
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Partager une adresse{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<h1>Partager une adresse</h1>
+<form method="post" class="form place-form" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="lat" id="lat" value="{{ form.lat }}">
+  <input type="hidden" name="lng" id="lng" value="{{ form.lng }}">
+
+  <div class="place-form-grid">
+    <div>
+      <label>Trouver l'adresse
+        <span class="search">
+          <input type="search" id="lookup" placeholder="Nom du lieu et ville, ou adresse : « Crêperie Nantes »">
+          <ul class="suggestions" id="lookup-suggestions" hidden></ul>
+        </span>
+      </label>
+      <p class="hint">Choisissez une suggestion, cliquez sur la carte ou
+        <button type="button" class="link" id="here">utilisez ma position</button>.</p>
+      <div id="pick-map" class="map map-pick"></div>
+      <p class="hint" id="pick-status">{% if form.lat %}Position choisie.{% else %}Aucune position choisie.{% endif %}</p>
+    </div>
+
+    <div>
+      <label>Nom
+        <input name="name" id="name" required maxlength="120" value="{{ form.name }}" placeholder="Le nom du lieu">
+      </label>
+      <label>Catégorie
+        <select name="category" id="category" required>
+          <option value="">Choisir…</option>
+          {% for c in CATEGORIES %}<option {% if form.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Adresse
+        <input name="address" id="address" maxlength="250" value="{{ form.address }}" placeholder="Rue, code postal, ville">
+      </label>
+
+      <fieldset>
+        <legend>Votre avis</legend>
+        <div class="verdict-choice">
+          <label><input type="radio" name="verdict" value="up" {% if form.verdict == 'up' %}checked{% endif %} required><span>👍 Je recommande</span></label>
+          <label><input type="radio" name="verdict" value="down" {% if form.verdict == 'down' %}checked{% endif %}><span>👎 Je déconseille</span></label>
+        </div>
+        <label>Commentaire
+          <textarea name="comment" rows="4" maxlength="2000" placeholder="Ce qu'il faut savoir : ce qui est bien, ce qui ne l'est pas…">{{ form.comment }}</textarea>
+        </label>
+        <label>Qui peut lire cet avis ?
+          <select name="visibility">
+            {% for key, label in VISIBILITY.items() %}
+              <option value="{{ key }}" {% if form.visibility == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </fieldset>
+      <button class="btn btn-primary">Partager</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='geo.js') }}"></script>
+<script src="{{ url_for('static', filename='place_form.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block body_class %}page-explore{% endblock %}
+{% block content %}
+<section class="explore">
+  <div class="filters">
+    <form class="search" id="place-search" autocomplete="off">
+      <input type="search" id="search-input" placeholder="Une ville, un quartier, une rue…" aria-label="Chercher un lieu">
+      <ul class="suggestions" id="search-suggestions" hidden></ul>
+    </form>
+    <button type="button" class="btn btn-primary" id="locate">📍 Autour de moi</button>
+    <select id="f-category" aria-label="Catégorie">
+      <option value="">Toutes les catégories</option>
+      {% for c in CATEGORIES %}<option>{{ c }}</option>{% endfor %}
+    </select>
+    <div class="segmented" role="radiogroup" aria-label="Avis">
+      <label><input type="radio" name="rating" value="" checked><span>Tous</span></label>
+      <label><input type="radio" name="rating" value="up"><span>👍 Recommandés</span></label>
+      <label><input type="radio" name="rating" value="down"><span>👎 Déconseillés</span></label>
+    </div>
+    {% if g.user %}
+    <select id="f-scope" aria-label="Avis de">
+      <option value="all">Avis de tout le monde</option>
+      <option value="network">Mon réseau seulement</option>
+    </select>
+    {% endif %}
+  </div>
+
+  <div class="explore-body">
+    <div id="map" class="map"></div>
+    <aside class="results">
+      <p class="results-head" id="results-head">Chargement…</p>
+      <ol class="place-list" id="place-list"></ol>
+      {% if not g.user %}
+      <p class="hint"><a href="{{ url_for('main.register') }}">Créez un compte</a> pour ajouter vos contacts et voir aussi les avis qu'ils réservent à leur réseau.</p>
+      {% endif %}
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="{{ url_for('static', filename='geo.js') }}"></script>
+<script>window.SHAREBOOK = {api: "{{ url_for('main.api_places') }}"};</script>
+<script src="{{ url_for('static', filename='explore.js') }}"></script>
+{% endblock %}

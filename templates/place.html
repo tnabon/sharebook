@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_macros.html" import verdict_tag, visibility_tag, score, csrf %}
+{% block title %}{{ place.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="place-page">
+  <section class="place-main">
+    <p class="eyebrow">{{ place.category }}</p>
+    <h1>{{ place.name }}</h1>
+    <p class="muted">{{ place.address or "Adresse non précisée" }}</p>
+    <p class="place-summary">
+      {% if summary.count %}
+        <span class="rating rating-{{ summary.rating }}">
+          {% if summary.rating == 'up' %}Recommandé{% elif summary.rating == 'down' %}Déconseillé{% else %}Avis partagés{% endif %}
+        </span>
+        {{ score(summary.up, summary.down) }}
+      {% else %}
+        <span class="muted">Aucun avis que vous puissiez lire.</span>
+      {% endif %}
+    </p>
+    <div class="actions">
+      <a class="btn" target="_blank" rel="noopener"
+         href="https://www.google.com/maps/dir/?api=1&destination={{ place.lat }},{{ place.lng }}">Itinéraire</a>
+      <a class="btn" target="_blank" rel="noopener"
+         href="https://www.openstreetmap.org/?mlat={{ place.lat }}&mlon={{ place.lng }}#map=18/{{ place.lat }}/{{ place.lng }}">Voir sur OpenStreetMap</a>
+    </div>
+
+    <h2>Avis {% if summary.count %}({{ summary.count }}){% endif %}</h2>
+    {% for r in reviews %}
+      <article class="review{% if r.mine %} review-mine{% endif %}">
+        <header>
+          <a class="author" href="{{ url_for('main.member', user_id=r.user_id) }}">{{ "Vous" if r.mine else r.author }}</a>
+          {% if r.from_contact %}<span class="tag tag-contact">Contact</span>{% endif %}
+          {{ verdict_tag(r.verdict) }}
+          {% if r.mine or r.visibility == 'contacts' %}{{ visibility_tag(r.visibility) }}{% endif %}
+          <span class="muted small">{{ r.updated_at | day }}</span>
+        </header>
+        {% if r.comment %}<p>{{ r.comment }}</p>{% endif %}
+      </article>
+    {% else %}
+      <p class="muted">Pas encore d'avis visible.</p>
+    {% endfor %}
+    {% if hidden %}
+      <p class="muted small">🔒 {{ hidden }} autre{{ "s" if hidden > 1 }} avis réservé{{ "s" if hidden > 1 }} aux contacts de leur auteur.</p>
+    {% endif %}
+  </section>
+
+  <aside class="place-side">
+    <div id="place-map" class="map map-small" data-lat="{{ place.lat }}" data-lng="{{ place.lng }}"></div>
+
+    <div class="card">
+      {% if g.user %}
+        <h2>{{ "Modifier mon avis" if mine else "Donner mon avis" }}</h2>
+        <form method="post" action="{{ url_for('main.review_save', place_id=place.id) }}" class="form">
+          {{ csrf() }}
+          {% set v = (mine.verdict if mine else 0) %}
+          <div class="verdict-choice">
+            <label><input type="radio" name="verdict" value="up" {% if v > 0 %}checked{% endif %} required><span>👍 Je recommande</span></label>
+            <label><input type="radio" name="verdict" value="down" {% if v < 0 %}checked{% endif %}><span>👎 Je déconseille</span></label>
+          </div>
+          <label>Commentaire
+            <textarea name="comment" rows="4" maxlength="2000" placeholder="Ce qu'il faut savoir : ce qui est bien, ce qui ne l'est pas…">{{ mine.comment if mine else "" }}</textarea>
+          </label>
+          <label>Qui peut lire cet avis ?
+            <select name="visibility">
+              {% for key, label in VISIBILITY.items() %}
+                <option value="{{ key }}" {% if mine and mine.visibility == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button class="btn btn-primary">{{ "Mettre à jour" if mine else "Publier mon avis" }}</button>
+        </form>
+        {% if mine %}
+          <form method="post" action="{{ url_for('main.review_delete', place_id=place.id) }}"
+                onsubmit="return confirm('Supprimer votre avis ?')">
+            {{ csrf() }}<button class="link danger">Supprimer mon avis</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <p><a href="{{ url_for('main.login', next=request.path) }}">Connectez-vous</a> pour donner votre avis sur cette adresse.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='geo.js') }}"></script>
+<script>
+  (function () {
+    var el = document.getElementById('place-map');
+    var pos = [Number(el.dataset.lat), Number(el.dataset.lng)];
+    var map = Sharebook.map(el, {center: pos, zoom: 16, scrollWheelZoom: false});
+    Sharebook.marker(pos, '{{ summary.rating }}').addTo(map);
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Les adresses de vos contacts{% endblock %} · Sharebook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="logo" href="{{ url_for('main.index') }}">Share<span>book</span></a>
+    <nav class="nav">
+      <a href="{{ url_for('main.index') }}">Carte</a>
+      {% if g.user %}
+        <a href="{{ url_for('main.my_reviews') }}">Mes avis</a>
+        <a href="{{ url_for('main.contacts') }}">Contacts{% if pending_requests %} <span class="badge">{{ pending_requests }}</span>{% endif %}</a>
+        <form method="post" action="{{ url_for('main.logout') }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="link">Déconnexion</button>
+        </form>
+        <a class="btn btn-primary" href="{{ url_for('main.place_new') }}">+ Partager une adresse</a>
+      {% else %}
+        <a href="{{ url_for('main.login') }}">Connexion</a>
+        <a class="btn btn-primary" href="{{ url_for('main.register') }}">Créer un compte</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="wrap">Sharebook — les adresses que vos contacts recommandent, et celles qu'ils évitent. Cartes © OpenStreetMap.</div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>
