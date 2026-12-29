@@ -50,3 +50,15 @@ Tests : `python -m pytest -q`
   les distances, et n'est jamais enregistrée sur le serveur.
 - **Géolocalisation sur téléphone** : le navigateur ne la permet que sur `localhost` ou en HTTPS.
   Pour l'essayer sur un téléphone, il faut déployer le site en HTTPS (PythonAnywhere, Render…).
+
+## Sur Mac et sur iPhone
+
+- **Mac** : l'application **Sharebook** de `~/Applications` démarre le site et l'ouvre sur
+  http://localhost:8767. Elle est créée par `mac_shortcuts/install.sh`, dans le dossier iCloud `claude`.
+- **iPhone** : le site doit être en ligne en HTTPS, sans quoi la géolocalisation ne marche pas.
+  1. Créez un compte gratuit sur [PythonAnywhere](https://www.pythonanywhere.com), puis un jeton
+     d'API (Account → API token).
+  2. Lancez `PA_USERNAME=moi PA_TOKEN=xxxx python3 deploy_pythonanywhere.py`, le même script
+     sert pour les mises à jour.
+  3. Sur l'iPhone, ouvrez `https://moi.pythonanywhere.com` dans Safari, puis Partager →
+     **Sur l'écran d'accueil** : Sharebook s'ouvre alors comme une application, avec son icône.
